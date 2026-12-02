@@ -5,7 +5,6 @@ using MegaCrit.Sts2.Core.Context;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Entities.RestSite;
-using MegaCrit.Sts2.Core.Hooks;
 using MegaCrit.Sts2.Core.Logging;
 using MegaCrit.Sts2.Core.Modding;
 using MegaCrit.Sts2.Core.Models;
@@ -24,24 +23,9 @@ public static class ForgeMod
     {
         ForgeState.Register();
         CatalogRelic.Register();
+        RelicFusion.Register();
         new Harmony("AAcode.STS2.RelicForge").PatchAll(typeof(ForgeMod).Assembly);
         Log.Info($"[RelicForge] {typeof(ForgeMod).Assembly.GetName().Version} initialized. 171 upgrade recipes registered for single-player standard runs.");
-    }
-}
-
-[HarmonyPatch(typeof(Hook), nameof(Hook.AfterCombatVictory))]
-internal static class ForgeVictoryPatch
-{
-    private static void Postfix(IRunState runState, CombatRoom room, ref Task __result)
-    {
-        if (runState is RunState state && ForgeService.IsSupported(state) && ForgeRules.IsChapterBoss(state, room))
-            __result = OpenChapterOfferAfterVictory(__result, state);
-    }
-
-    private static async Task OpenChapterOfferAfterVictory(Task original, RunState state)
-    {
-        await original;
-        ForgeState.OpenChapterOffer(state);
     }
 }
 
@@ -59,19 +43,25 @@ internal static class ForgeRestSitePatch
 }
 
 [HarmonyPatch(typeof(NEventRoom), nameof(NEventRoom.Proceed))]
-internal static class ForgeChapterPatch
+internal static class RelicFusionChapterPatch
 {
     private static bool _prompting;
 
     private static bool Prefix(ref Task __result)
     {
+        if (_prompting)
+        {
+            __result = Task.CompletedTask;
+            return false;
+        }
+
         if (RunManager.Instance.DebugOnlyGetState() is not RunState state ||
             state.CurrentRoom is not EventRoom { CanonicalEvent: AncientEventModel } eventRoom ||
-            !ForgeService.IsSupported(state) || !ForgeState.ChapterOfferIsOpen(state) ||
+            !ForgeService.IsSupported(state) || !RelicFusion.CanOffer(state) ||
             LocalContext.GetMe(state) is not { } player)
             return true;
 
-        __result = _prompting ? Task.CompletedTask : OfferThenProceed(state, eventRoom, player);
+        __result = OfferThenProceed(state, eventRoom, player);
         return false;
     }
 
@@ -80,15 +70,18 @@ internal static class ForgeChapterPatch
         _prompting = true;
         try
         {
-            ForgeService.Choice? choice = await ForgeInterface.PickRecipe(player, state, chapter: true);
+            RelicFusion.Choice? choice = await RelicFusion.Pick(player);
             if (!ReferenceEquals(RunManager.Instance.DebugOnlyGetState(), state) || state.CurrentRoom != eventRoom)
                 return;
 
-            if (choice.HasValue)
-                await ForgeService.TryCraft(player, choice.Value, chapter: true);
-            ForgeState.SettleChapterOffer(state);
+            bool fused = choice.HasValue && await RelicFusion.TryFuse(player, choice.Value);
+            if (!ReferenceEquals(RunManager.Instance.DebugOnlyGetState(), state) || state.CurrentRoom != eventRoom)
+                return;
+
+            RelicFusion.SettleOffer(state, fused);
             await SaveManager.Instance.SaveRun(eventRoom, saveProgress: false);
-            RunManager.Instance.Proceed();
+            if (ReferenceEquals(RunManager.Instance.DebugOnlyGetState(), state) && state.CurrentRoom == eventRoom)
+                RunManager.Instance.Proceed();
         }
         finally
         {

@@ -7,7 +7,6 @@ internal static class ForgeState
 {
     private static readonly SavedSpireField<RunState, int> FragmentsField = new(() => 0, "AAcodeRelicForgeFragments");
     private static readonly SavedSpireField<RunState, int> PaidFloorField = new(() => -1, "AAcodeRelicForgePaidFloor");
-    private static readonly SavedSpireField<RunState, int> OfferField = new(() => 0, "AAcodeRelicForgeChapterOffer");
 
     internal static event Action<RunState>? FragmentsChanged;
     // Touch these fields during mod initialization, before any run is loaded.
@@ -18,10 +17,6 @@ internal static class ForgeState
     internal static bool CanClaimCombatDrop(RunState state) =>
         state.TotalFloor > 0 && PaidFloorField.Get(state) < state.TotalFloor;
 
-    internal static bool ChapterOfferIsOpen(RunState state) => OfferField.Get(state) != 0 &&
-        OfferField.Get(state) == state.CurrentActIndex;
-    internal static void OpenChapterOffer(RunState state) => OfferField.Set(state, state.CurrentActIndex + 1);
-    internal static void SettleChapterOffer(RunState state) => OfferField.Set(state, 0);
 
     internal static bool ClaimCombatDrop(RunState state, int amount)
     {

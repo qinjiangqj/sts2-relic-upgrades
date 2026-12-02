@@ -33,14 +33,12 @@ internal static class ForgeService
         return choices;
     }
 
-    internal static async Task<bool> TryCraft(Player player, Choice choice, bool chapter)
+    internal static async Task<bool> TryCraft(Player player, Choice choice)
     {
         if (_crafting || player.RunState is not RunState state || !IsSupported(state))
             return false;
-        int cost = chapter ? 0 : ForgeRules.CampCost;
-        if (chapter && (!ForgeState.ChapterOfferIsOpen(state) ||
-            state.CurrentRoom is not EventRoom { CanonicalEvent: AncientEventModel }) ||
-            !chapter && state.CurrentRoom is not RestSiteRoom ||
+        int cost = ForgeRules.CampCost;
+        if (state.CurrentRoom is not RestSiteRoom ||
             ForgeState.Fragments(state) < cost ||
             !GetChoices(player).Any(candidate => ReferenceEquals(candidate.Source, choice.Source) && candidate.Result.Id == choice.Result.Id))
             return false;
@@ -50,6 +48,7 @@ internal static class ForgeService
         {
             int index = Array.IndexOf(player.Relics.ToArray(), choice.Source);
             RelicModel replacement = choice.Result.ToMutable();
+            RelicFusion.Inherit(choice.Source, replacement);
             if (replacement is CatalogRelic catalogue)
                 catalogue.Inherit(choice.Source);
             try
@@ -69,8 +68,6 @@ internal static class ForgeService
             }
 
             ForgeState.Pay(state, cost);
-            if (chapter)
-                ForgeState.SettleChapterOffer(state);
             return true;
         }
         finally

@@ -8,7 +8,7 @@ using MegaCrit.Sts2.Core.Nodes.GodotExtensions;
 
 namespace AaaCode.RelicForge;
 
-internal sealed class RelicUpgradeScreen(IReadOnlyList<ForgeService.Choice> choices, int fragments, bool chapter)
+internal sealed class RelicUpgradeScreen(IReadOnlyList<ForgeService.Choice> choices, int fragments)
 {
     private const int TileWidth = 208;
     private const int TileSpacing = 22;
@@ -147,8 +147,7 @@ internal sealed class RelicUpgradeScreen(IReadOnlyList<ForgeService.Choice> choi
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
         footer.AddThemeConstantOverride("separation", 3);
-        string cost = chapter ? ForgeText.Pick("本次免费", "Free upgrade") :
-            ForgeText.Pick($"消耗 {ForgeRules.CampCost} 个碎片 · 持有 {fragments}", $"Cost: {ForgeRules.CampCost} fragments · {fragments} available");
+        string cost = ForgeText.Pick($"消耗 {ForgeRules.CampCost} 个碎片 · 持有 {fragments}", $"Cost: {ForgeRules.CampCost} fragments · {fragments} available");
         footer.AddChild(_prompt);
         footer.AddChild(TextLabel(cost, 20, Gold));
         footer.AddChild(_starterNote);
@@ -191,7 +190,7 @@ internal sealed class RelicUpgradeScreen(IReadOnlyList<ForgeService.Choice> choi
         _picker.Show();
         _preview.Show();
         _prompt.Text = ForgeText.Pick("选择一件遗物升级。", "Choose a relic to upgrade.");
-        _back.TooltipText = chapter ? ForgeText.Pick("跳过", "Skip") : ForgeText.Pick("返回火堆", "Back to Rest Site");
+        _back.TooltipText = ForgeText.Pick("返回火堆", "Back to Rest Site");
         RenderTiles(_preview.ButtonPressed);
         LinkFocus(_tiles.Select(tile => (Control)tile.Button).Append(_back).Append(_preview).ToArray());
         _tiles[focus].Button.GrabFocus();
@@ -235,8 +234,7 @@ internal sealed class RelicUpgradeScreen(IReadOnlyList<ForgeService.Choice> choi
         _comparison.Show();
         _confirm.Show();
         _confirm.Enable();
-        _prompt.Text = chapter ? ForgeText.Pick("所选遗物将替换为升级形态", "Replace the selected relic with its upgraded form") :
-            ForgeText.Pick("确认后消耗本次火堆行动", "Confirming uses this rest-site action");
+        _prompt.Text = ForgeText.Pick("确认后消耗本次火堆行动", "Confirming uses this rest-site action");
         _back.TooltipText = ForgeText.Pick("返回重选", "Choose Again");
         SizeComparison();
         LinkFocus([_back, _confirm]);

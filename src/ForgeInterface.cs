@@ -28,8 +28,8 @@ internal sealed class ForgeRestSiteOption(Player owner) : CustomRestSiteOption(o
     {
         if (!IsEnabled || Owner.RunState is not RunState state)
             return false;
-        ForgeService.Choice? choice = await ForgeInterface.PickRecipe(Owner, state, chapter: false);
-        if (choice == null || !await ForgeService.TryCraft(Owner, choice.Value, chapter: false))
+        ForgeService.Choice? choice = await ForgeInterface.PickRecipe(Owner, state);
+        if (choice == null || !await ForgeService.TryCraft(Owner, choice.Value))
             return false;
 
         ForgeInterface.ShowNotice(ForgeText.Pick(
@@ -41,21 +41,21 @@ internal sealed class ForgeRestSiteOption(Player owner) : CustomRestSiteOption(o
 
 internal static class ForgeInterface
 {
-    internal static async Task<ForgeService.Choice?> PickRecipe(Player player, RunState state, bool chapter)
+    internal static async Task<ForgeService.Choice?> PickRecipe(Player player, RunState state)
     {
         if (NRun.Instance is not { } run)
             return null;
         List<ForgeService.Choice> recipes = ForgeService.GetChoices(player);
         if (recipes.Count == 0)
             return null;
-        int? picked = await new RelicUpgradeScreen(recipes, ForgeState.Fragments(state), chapter).Open(run);
+        int? picked = await new RelicUpgradeScreen(recipes, ForgeState.Fragments(state)).Open(run);
         return picked.HasValue ? recipes[picked.Value] : null;
     }
 
     internal static Task<int?> ChooseIndex(string title, string terms, string confirmText, string cancelText,
         IReadOnlyList<(string Title, string Detail)> choices)
     {
-        if (choices.Count == 0 || NRun.Instance is not { } run)
+        if (choices.Count == 0 || NRun.Instance is not { } run || !run.IsInsideTree() || run.IsQueuedForDeletion())
             return Task.FromResult<int?>(null);
         var result = new TaskCompletionSource<int?>();
         var dialog = new ConfirmationDialog
@@ -68,9 +68,20 @@ internal static class ForgeInterface
             DialogHideOnOk = false,
         };
         var content = new VBoxContainer { CustomMinimumSize = new Vector2(630, 205) };
-        var explanation = new Label { Text = terms, AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        var explanation = new RichTextLabel
+        {
+            Text = terms,
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            CustomMinimumSize = new Vector2(0, 48),
+            ScrollActive = false,
+        };
         var select = new OptionButton { FitToLongestItem = false };
-        var preview = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        var preview = new RichTextLabel
+        {
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            CustomMinimumSize = new Vector2(0, 108),
+            SizeFlagsVertical = Control.SizeFlags.ExpandFill,
+        };
         content.AddThemeConstantOverride("separation", 14);
         content.AddChild(explanation);
         content.AddChild(select);
