@@ -1,5 +1,4 @@
 using System.Runtime.CompilerServices;
-using System.Text.RegularExpressions;
 using BaseLib.Utils;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Combat;
@@ -90,8 +89,7 @@ internal static class RelicFusion
     };
 
     private static string RelicName(RelicModel relic) => relic.Title.GetFormattedText();
-    private static string RelicDescription(RelicModel relic) => Regex.Replace(relic.DynamicDescription.GetFormattedText(),
-        @"\[img[^\]]*\].*?\[/img\]|\[/?[a-zA-Z][^\]\r\n]*\]", "");
+    private static string RelicDescription(RelicModel relic) => relic.DynamicDescription.GetFormattedText();
 
     internal static async Task<Choice?> Pick(Player player)
     {
@@ -107,7 +105,7 @@ internal static class RelicFusion
         while (await ForgeInterface.ChooseIndex(title,
             ForgeText.Pick("选择要保留的主遗物。每局最多融合一次。",
                 "Choose the relic to keep. You can fuse once per run."),
-            ForgeText.Pick("选择材料", "Choose Material"), ForgeText.Pick("跳过", "Skip"), hostOptions) is int mainIndex)
+            ForgeText.Pick("选择材料", "Choose Material"), ForgeText.Pick("跳过", "Skip"), hostOptions, richPreview: true) is int mainIndex)
         {
             RelicModel main = hosts[mainIndex];
             var candidates = materials.Where(entry => !ReferenceEquals(entry.Relic, main)).ToArray();
@@ -123,7 +121,7 @@ internal static class RelicFusion
             int? materialIndex = await ForgeInterface.ChooseIndex(title,
                 ForgeText.Pick($"选择要消耗的材料遗物。附加效果将加到 {mainName} 上。",
                     $"Choose a relic to consume. The added effect goes on {mainName}."),
-                ForgeText.Pick("确认融合", "Fuse Relics"), ForgeText.Pick("返回", "Back"), materialOptions);
+                ForgeText.Pick("确认融合", "Fuse Relics"), ForgeText.Pick("返回", "Back"), materialOptions, richPreview: true);
             if (materialIndex is int index)
                 return new Choice(main, candidates[index].Relic);
         }

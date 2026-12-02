@@ -53,7 +53,7 @@ internal static class ForgeInterface
     }
 
     internal static Task<int?> ChooseIndex(string title, string terms, string confirmText, string cancelText,
-        IReadOnlyList<(string Title, string Detail)> choices)
+        IReadOnlyList<(string Title, string Detail)> choices, bool richPreview = false)
     {
         if (choices.Count == 0 || NRun.Instance is not { } run || !run.IsInsideTree() || run.IsQueuedForDeletion())
             return Task.FromResult<int?>(null);
@@ -78,6 +78,7 @@ internal static class ForgeInterface
         var select = new OptionButton { FitToLongestItem = false };
         var preview = new RichTextLabel
         {
+            BbcodeEnabled = richPreview,
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
             CustomMinimumSize = new Vector2(0, 108),
             SizeFlagsVertical = Control.SizeFlags.ExpandFill,
@@ -88,8 +89,13 @@ internal static class ForgeInterface
         content.AddChild(preview);
         foreach (var selection in choices) select.AddItem(selection.Title);
         select.Select(0);
-        preview.Text = choices[0].Detail;
-        select.ItemSelected += index => preview.Text = choices[(int)index].Detail;
+        void ShowPreview(long index)
+        {
+            string detail = choices[(int)index].Detail;
+            preview.Text = richPreview ? ForgeText.FormatEffect(detail) : detail;
+        }
+        ShowPreview(0);
+        select.ItemSelected += ShowPreview;
         dialog.AddChild(content);
         run.AddChild(dialog);
 

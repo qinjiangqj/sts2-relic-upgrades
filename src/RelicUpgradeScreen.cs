@@ -267,7 +267,7 @@ internal sealed class RelicUpgradeScreen(IReadOnlyList<ForgeService.Choice> choi
         var effect = new RichTextLabel
         {
             Name = "RelicEffect",
-            Text = FormatEffect(description),
+            Text = ForgeText.FormatEffect(description),
             BbcodeEnabled = true,
             ScrollActive = true,
             FocusMode = Control.FocusModeEnum.None,
@@ -282,13 +282,6 @@ internal sealed class RelicUpgradeScreen(IReadOnlyList<ForgeService.Choice> choi
         panel.AddChild(column);
         return panel;
     }
-
-    private static string FormatEffect(string text) => text
-        .Replace("[gold]", "[color=#e5bd76]", StringComparison.Ordinal).Replace("[/gold]", "[/color]", StringComparison.Ordinal)
-        .Replace("[blue]", "[color=#9acbdc]", StringComparison.Ordinal).Replace("[/blue]", "[/color]", StringComparison.Ordinal)
-        .Replace("[purple]", "[color=#d3b3e9]", StringComparison.Ordinal).Replace("[/purple]", "[/color]", StringComparison.Ordinal)
-        .Replace("[red]", "[color=#e4a08e]", StringComparison.Ordinal).Replace("[/red]", "[/color]", StringComparison.Ordinal)
-        .Replace("[green]", "[color=#acd29c]", StringComparison.Ordinal).Replace("[/green]", "[/color]", StringComparison.Ordinal);
 
     private void HandleCancel(InputEvent input)
     {

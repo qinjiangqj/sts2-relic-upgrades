@@ -53,11 +53,12 @@ public abstract class ForgedRelic : CustomRelicModel
 public sealed class DoubleFlukeAnchor : ForgedRelic
 {
     private const int OpeningBlock = 10;
+    internal const int RetainedBlock = 5;
     protected override string PreviewIcon => "anchor";
     internal override string ChineseName => "双爪锚";
     internal override string EnglishName => "Double-Fluke Anchor";
-    internal override string ChineseEffect => $"开局获得{OpeningBlock}点格挡。第2回合开始时，最多保留5点尚未消耗的格挡。";
-    internal override string EnglishEffect => $"Start combat with {OpeningBlock} Block. Retain up to 5 remaining Block at the start of turn 2.";
+    internal override string ChineseEffect => $"开局获得{OpeningBlock}点格挡。第2回合开始时，最多保留{RetainedBlock}点尚未消耗的格挡。";
+    internal override string EnglishEffect => $"Start combat with {OpeningBlock} Block. Retain up to {RetainedBlock} remaining Block at the start of turn 2.";
 
     public override async Task BeforeCombatStart()
     {

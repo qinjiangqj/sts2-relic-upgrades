@@ -103,7 +103,7 @@ internal static class AnchorRetentionPatch
         {
             int cap = (relic, combat.TurnNumber) switch
             {
-                (DoubleFlukeAnchor, 2) => 5,
+                (DoubleFlukeAnchor, 2) => DoubleFlukeAnchor.RetainedBlock,
                 (ForgedHornCleat, 3) => 4,
                 (ForgedCaptainsWheel, 4) => 6,
                 _ => 0,
