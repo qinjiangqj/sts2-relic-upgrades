@@ -23,15 +23,18 @@ namespace AaaCode.RelicForge;
 internal static class RelicFusion
 {
     private const int Used = -1;
-    private const int ExtraBlock = 4;
     private const string Guard = "guard";
+    private const string GuardSix = "guard_6";
     private const string Draw = "draw";
     private const string Strength = "strength";
+    private const string SecondTurnStrength = "strength_turn_2";
+    private const int CardsDrawn = 1;
+    private const int StrengthGained = 1;
     private const string TitleKey = "AAACODE_RELIC_FUSION.title";
     private static readonly SavedSpireField<RunState, int> Offer = new(() => 0, "AAcodeRelicFusionOffer");
     private static readonly SavedSpireField<RelicModel, string> Attached = new(() => null, "AAcodeRelicFusionEffect");
-    private static readonly ConditionalWeakTable<ICombatState, GuardTrigger> GuardTriggers = new();
-    private sealed class GuardTrigger { internal bool Used; }
+    private static readonly ConditionalWeakTable<ICombatState, FusionTrigger> Triggers = new();
+    private sealed class FusionTrigger { internal bool Used; }
 
     internal readonly record struct Choice(RelicModel Main, RelicModel Material);
 
@@ -56,21 +59,34 @@ internal static class RelicFusion
     private static string? MaterialEffect(RelicModel relic) => CanHost(relic) && relic.IsTradable
         ? relic.Rarity switch
         {
-            RelicRarity.Common => Guard,
+            RelicRarity.Common => GuardSix,
             RelicRarity.Uncommon => Draw,
-            RelicRarity.Rare or RelicRarity.Shop => Strength,
+            RelicRarity.Rare => Strength,
+            RelicRarity.Shop => SecondTurnStrength,
             _ => null,
         }
         : null;
 
-    private static string EffectText(string effect) => effect switch
+    // Released saves already use "guard" for four Block and "strength" for turn one.
+    private static int BlockBonus(string? effect) => effect switch
     {
-        Guard => ForgeText.Pick(
-            $"每场战斗第一次获得格挡时，额外获得 {ExtraBlock} 点格挡。",
-            $"The first time you gain Block each combat, gain {ExtraBlock} additional Block."),
-        Draw => ForgeText.Pick("每场战斗第一回合开始时，额外抽 1 张牌。", "At the start of your first turn each combat, draw 1 additional card."),
-        Strength => ForgeText.Pick("每场战斗第一回合开始时，获得 1 点力量。", "At the start of your first turn each combat, gain 1 Strength."),
-        _ => throw new ArgumentOutOfRangeException(nameof(effect)),
+        Guard => 4,
+        GuardSix => 6,
+        _ => 0,
+    };
+
+    private static string? EffectText(string? effect) => effect switch
+    {
+        Guard or GuardSix => ForgeText.Pick(
+            $"每场战斗第一次获得格挡时，额外获得 {BlockBonus(effect)} 点格挡。",
+            $"The first time you gain Block each combat, gain {BlockBonus(effect)} additional Block."),
+        Draw => ForgeText.Pick($"每场战斗第一回合开始时，额外抽 {CardsDrawn} 张牌。",
+            $"At the start of your first turn each combat, draw {CardsDrawn} additional card."),
+        Strength => ForgeText.Pick($"每场战斗第一回合开始时，获得 {StrengthGained} 点力量。",
+            $"At the start of your first turn each combat, gain {StrengthGained} Strength."),
+        SecondTurnStrength => ForgeText.Pick($"每场战斗你的第二回合开始时，获得 {StrengthGained} 点力量。",
+            $"At the start of your second turn each combat, gain {StrengthGained} Strength."),
+        _ => null,
     };
 
     private static string RelicName(RelicModel relic) => relic.Title.GetFormattedText();
@@ -98,7 +114,7 @@ internal static class RelicFusion
             var materialOptions = candidates.Select(entry =>
             {
                 string name = RelicName(entry.Relic);
-                string effect = EffectText(entry.Effect!);
+                string? effect = EffectText(entry.Effect);
                 string original = RelicDescription(entry.Relic);
                 return (name, ForgeText.Pick($"附加效果 · {effect}\n\n将消耗 {name} · {original}",
                     $"Added effect · {effect}\n\nConsumes {name} · {original}"));
@@ -140,82 +156,89 @@ internal static class RelicFusion
         return true;
     }
 
-    private static RelicModel? ActiveRelic(Player player, string effect) =>
-        player.Relics.FirstOrDefault(relic => !relic.IsMelted && !relic.IsUsedUp && Attached.Get(relic) == effect);
+    private static RelicModel? ActiveRelic(Player player) =>
+        player.Relics.FirstOrDefault(relic => !relic.IsMelted && !relic.IsUsedUp && Attached.Get(relic) != null);
+
+    private static bool TryTrigger(ICombatState combatState)
+    {
+        FusionTrigger trigger = Triggers.GetValue(combatState, _ => new FusionTrigger());
+        if (trigger.Used)
+            return false;
+
+        trigger.Used = true;
+        return true;
+    }
 
     [HarmonyPatch(typeof(RelicModel), nameof(RelicModel.HoverTips), MethodType.Getter)]
     private static class FusionTooltipPatch
     {
         private static void Postfix(RelicModel __instance, ref IEnumerable<IHoverTip> __result)
         {
-            string? effect = Attached.Get(__instance);
-            if (effect is not (Guard or Draw or Strength))
+            if (EffectText(Attached.Get(__instance)) is not { } description)
                 return;
 
             LocManager.Instance.GetTable("relics").MergeWith(new()
             {
                 [TitleKey] = ForgeText.Pick("融合效果", "Fusion Effect"),
             });
-            __result = __result.Append(new HoverTip(new LocString("relics", TitleKey), EffectText(effect)));
+            __result = __result.Append(new HoverTip(new LocString("relics", TitleKey), description));
         }
     }
 
     [HarmonyPatch(typeof(Hook), nameof(Hook.AfterBlockGained))]
     private static class FusionGuardPatch
     {
-        private static void Prefix(ICombatState combatState, Creature creature, decimal amount, out RelicModel? __state)
+        private static void Prefix(ICombatState combatState, Creature creature, decimal amount,
+            out (RelicModel Relic, int Bonus)? __state)
         {
             __state = null;
-            if (amount <= 0 || creature.Player is not { } player || ActiveRelic(player, Guard) is not { } relic)
+            if (amount <= 0 || creature.Player is not { } player || ActiveRelic(player) is not { } relic)
                 return;
 
-            GuardTrigger trigger = GuardTriggers.GetValue(combatState, _ => new GuardTrigger());
-            if (trigger.Used)
-                return;
-
-            trigger.Used = true;
-            __state = relic;
+            int bonus = BlockBonus(Attached.Get(relic));
+            if (bonus > 0 && TryTrigger(combatState))
+                __state = (relic, bonus);
         }
 
-        private static void Postfix(Creature creature, RelicModel? __state, ref Task __result)
+        private static void Postfix(Creature creature, (RelicModel Relic, int Bonus)? __state, ref Task __result)
         {
-            if (__state != null)
-                __result = AddBlock(__result, creature, __state);
+            if (__state is { } trigger)
+                __result = AddBlock(__result, creature, trigger.Relic, trigger.Bonus);
         }
 
-        private static async Task AddBlock(Task original, Creature creature, RelicModel relic)
+        private static async Task AddBlock(Task original, Creature creature, RelicModel relic, int bonus)
         {
             await original;
             relic.Flash();
-            await CreatureCmd.GainBlock(creature, ExtraBlock, ValueProp.Unpowered, null);
+            await CreatureCmd.GainBlock(creature, bonus, ValueProp.Unpowered, null);
         }
     }
 
     [HarmonyPatch(typeof(Hook), nameof(Hook.AfterPlayerTurnStart))]
-    private static class FusionFirstTurnPatch
+    private static class FusionTurnStartPatch
     {
-        private static void Postfix(PlayerChoiceContext choiceContext, Player player, ref Task __result)
+        private static void Postfix(ICombatState combatState, PlayerChoiceContext choiceContext, Player player, ref Task __result)
         {
-            if (player.PlayerCombatState?.TurnNumber != 1)
+            if (ActiveRelic(player) is not { } relic)
                 return;
 
-            if (ActiveRelic(player, Draw) is { } drawRelic)
-                __result = ApplyEffect(__result, choiceContext, player, drawRelic, Draw);
-            else if (ActiveRelic(player, Strength) is { } strengthRelic)
-                __result = ApplyEffect(__result, choiceContext, player, strengthRelic, Strength);
+            string? effect = Attached.Get(relic);
+            bool due = (effect, player.PlayerCombatState?.TurnNumber) is (Draw or Strength, 1) or (SecondTurnStrength, 2);
+            if (due && TryTrigger(combatState))
+                __result = ApplyEffect(__result, choiceContext, player, relic, draw: effect == Draw);
         }
 
-        private static async Task ApplyEffect(Task original, PlayerChoiceContext context, Player player, RelicModel relic, string effect)
+        private static async Task ApplyEffect(Task original, PlayerChoiceContext context, Player player, RelicModel relic, bool draw)
         {
             await original;
             relic.Flash();
             context.PushModel(relic);
             try
             {
-                if (effect == Draw)
-                    await CardPileCmd.Draw(context, 1, player, fromHandDraw: true);
+                if (draw)
+                    await CardPileCmd.Draw(context, CardsDrawn, player, fromHandDraw: true);
                 else
-                    await PowerCmd.Apply<StrengthPower>(context, player.Creature, 1, player.Creature, null);
+                    await PowerCmd.Apply<StrengthPower>(context, player.Creature, StrengthGained, player.Creature, null);
             }
             finally
             {

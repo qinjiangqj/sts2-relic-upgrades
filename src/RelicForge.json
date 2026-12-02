@@ -1,9 +1,9 @@
 {
   "id": "RelicForge",
   "name": "遗物升级 / Relic Upgrades",
-  "description": "v0.114.0.7。战后领取锻造碎片，在火堆升级遗物。第二、第三幕的先古结算后可融合遗物，每局最多一次。",
+  "description": "v0.114.0.8。战后领取锻造碎片，在火堆升级遗物。第二、第三幕的先古结算后可融合遗物，每局最多一次。",
   "author": "Relic Upgrades",
-  "version": "0.114.0-7",
+  "version": "0.114.0-8",
   "has_dll": true,
   "has_pck": true,
   "min_game_version": "0.114.0",
