@@ -1118,7 +1118,7 @@ public sealed class ForgedPumpkinCandle : CatalogRelic
     internal override string ChineseEffect => "点亮时每回合获得1点能量，每5场战斗熄灭并可在火堆添火。每次点燃后的首场战斗，第1回合额外获得1点能量。升级时继承剩余场次与熄灭状态。";
 }
 
-public sealed class ForgedPaelsLegion : CatalogRelic
+public sealed partial class ForgedPaelsLegion : CatalogRelic
 {
     internal override string MaterialId => "PAELS_LEGION";
     internal override RelicModel Original => ModelDb.Relic<PaelsLegion>();
